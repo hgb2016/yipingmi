@@ -277,7 +277,13 @@ const CROPS = [
   { id: 'scallion',   name: '小葱',     short: '小葱', grow: 66,  tint: '#8fbf5a' },
   { id: 'lettuce',    name: '生菜',     short: '生菜', grow: 92,  tint: '#7cb35a' },
   { id: 'pumpkin',    name: '小南瓜',   short: '南瓜', grow: 150, tint: '#e08a2e' },
-  { id: 'strawberry', name: '草莓',     short: '草莓', grow: 86,  tint: '#cf2f4c' }
+  { id: 'strawberry', name: '草莓',     short: '草莓', grow: 86,  tint: '#cf2f4c' },
+  { id: 'corn',       name: '玉米',     short: '玉米', grow: 128, tint: '#e8c85e' },
+  { id: 'chili',      name: '辣椒',     short: '辣椒', grow: 96,  tint: '#e0453a' },
+  { id: 'eggplant',   name: '茄子',     short: '茄子', grow: 118, tint: '#8a5fa8' },
+  { id: 'cucumber',   name: '黄瓜',     short: '黄瓜', grow: 88,  tint: '#6fae5a' },
+  { id: 'pea',        name: '豌豆',     short: '豌豆', grow: 74,  tint: '#a8cf72' },
+  { id: 'potato',     name: '土豆',     short: '土豆', grow: 110, tint: '#d8b880' }
 ];
 const cropById = id => CROPS.find(c => c.id === id);
 
@@ -319,7 +325,10 @@ function relayoutGardens() {
   slots = (view === 'home') ? homeSlots : nextSlots;
 }
 
-const harvested = { radish: 0, tomato: 0, scallion: 0, lettuce: 0, pumpkin: 0, strawberry: 0 };
+const harvested = {
+  radish: 0, tomato: 0, scallion: 0, lettuce: 0, pumpkin: 0, strawberry: 0,
+  corn: 0, chili: 0, eggplant: 0, cucumber: 0, pea: 0, potato: 0
+};
 let selected = 'radish';
 
 /* ========================= 静态纹理 ========================= */
@@ -1155,6 +1164,264 @@ function drawPumpkin(p, g, sw) {
   ctx.stroke();
 }
 
+function drawCorn(p, g, sw) {
+  const h = 34 + g * 118;
+  const topX = sw * 14;
+  ctx.strokeStyle = '#6d9a4a';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(sw * 8, -h * 0.5, topX, -h);
+  ctx.stroke();
+
+  const at = t => ({ x: 2 * (1 - t) * t * (sw * 8) + t * t * topX, y: -h * t });
+
+  const n = 5 + Math.floor(g * 2);
+  for (let i = 0; i < n; i++) {
+    const t = 0.22 + (i / n) * 0.7;
+    const q = at(t);
+    const side = i % 2 ? 1 : -1;
+    const L = (30 + g * 34) * (1 - t * 0.3);
+    ctx.save();
+    ctx.translate(q.x, q.y);
+    ctx.rotate(side * 1.15 - Math.PI / 2 + side * 0.25);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(L * 0.55, -L * 0.3, L, -L * 0.03);
+    ctx.quadraticCurveTo(L * 0.5, L * 0.18, 0, 0);
+    ctx.fillStyle = side > 0 ? '#74b45e' : '#5f9a4a';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (g > 0.52) {
+    const b = clamp((g - 0.52) / 0.48);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? -1 : 1;
+      const q = at(0.44 + i * 0.16);
+      ctx.save();
+      ctx.translate(q.x + side * 10, q.y);
+      ctx.rotate(side * 0.55);
+      const L = 14 + b * 20;
+      // 苞叶
+      ctx.fillStyle = '#8fbe66';
+      ctx.beginPath();
+      ctx.moveTo(0, -L * 0.6);
+      ctx.quadraticCurveTo(L * 0.42, 0, 0, L * 0.7);
+      ctx.quadraticCurveTo(-L * 0.42, 0, 0, -L * 0.6);
+      ctx.fill();
+      // 玉米粒
+      const grd = ctx.createLinearGradient(0, -L * 0.5, 0, L * 0.5);
+      grd.addColorStop(0, '#f2dc86');
+      grd.addColorStop(1, mix('#e8c85e', '#d8a83a', b));
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, L * 0.30, L * 0.52, 0, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(170,140,50,0.45)';
+      ctx.lineWidth = 1;
+      for (let k = -1; k <= 1; k++) {
+        ctx.beginPath();
+        ctx.ellipse(0, k * L * 0.2, L * 0.30, L * 0.14, 0, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+}
+
+function drawChili(p, g, sw) {
+  const h = 22 + g * 62;
+  ctx.strokeStyle = '#5f8c46';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(sw * 8, -h * 0.6, sw * 10, -h);
+  ctx.stroke();
+  const n = 5 + Math.floor(g * 3);
+  for (let i = 0; i < n; i++) {
+    const t = 0.3 + (i / n) * 0.7;
+    const side = i % 2 ? 1 : -1;
+    const L = (14 + g * 16) * (1 - t * 0.2);
+    drawLeaf(sw * 10 * t * t, -h * t, -Math.PI / 2 + side * (0.9 + sw), L, L * 0.42, '#79b45a', '#4f7d3c');
+  }
+  if (g > 0.58) {
+    const b = clamp((g - 0.58) / 0.42);
+    for (let i = 0; i < 4; i++) {
+      const side = i % 2 ? 1 : -1;
+      const bx = sw * 10 * 0.5 + side * (6 + (i % 3) * 5);
+      const by = -h * (0.45 + (i % 3) * 0.12);
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(side * 0.35);
+      const len = (7 + b * 11);
+      const grd = ctx.createLinearGradient(0, 0, 0, len);
+      grd.addColorStop(0, mix('#a9cf72', '#e0453a', b));
+      grd.addColorStop(1, mix('#7fae55', '#a82a24', b));
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.ellipse(0, len * 0.5, len * 0.28, len * 0.62, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
+function drawEggplant(p, g, sw) {
+  const h = 24 + g * 70;
+  ctx.strokeStyle = '#5d8a4a';
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(sw * 6, -h * 0.55, sw * 8, -h);
+  ctx.stroke();
+  const n = 5 + Math.floor(g * 3);
+  for (let i = 0; i < n; i++) {
+    const t = 0.25 + (i / n) * 0.72;
+    const side = i % 2 ? 1 : -1;
+    const L = (18 + g * 20) * (1 - t * 0.25);
+    drawLeaf(sw * 8 * t * t, -h * t, -Math.PI / 2 + side * (0.95 + sw * 0.6), L, L * 0.5, '#6ea84f', '#45713a');
+  }
+  if (g > 0.6) {
+    const b = clamp((g - 0.6) / 0.4);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? -1 : 1;
+      const bx = sw * 8 * 0.4 + side * 11;
+      const by = -h * (0.42 + i * 0.18);
+      const rr = (7 + b * 10);
+      const grd = ctx.createRadialGradient(bx - rr * 0.35, by - rr * 0.5, 1, bx, by, rr * 1.5);
+      grd.addColorStop(0, mix('#cbb6d8', '#9a6fb8', b));
+      grd.addColorStop(1, mix('#8a7a96', '#4e2f68', b));
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.ellipse(bx, by, rr * 0.78, rr * 1.12, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#5d8a4a';
+      ctx.beginPath();
+      ctx.ellipse(bx, by - rr * 1.0, rr * 0.3, rr * 0.22, 0, 0, TAU);
+      ctx.fill();
+    }
+  }
+}
+
+function drawCucumber(p, g, sw) {
+  // 低矮的叶丛
+  const n = 6 + Math.floor(g * 3);
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.44 + sw * 0.5;
+    const L = 20 + g * 26 * (0.85 + 0.15 * Math.sin(i * 2.1));
+    drawLeaf(0, -3, a, L, L * 0.48, i % 2 ? '#79b45a' : '#68a24e', '#3f6b34');
+  }
+  if (g > 0.45) {
+    const b = clamp((g - 0.45) / 0.55);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? -1 : 1;
+      const bx = side * (11 + i * 3);
+      const len = 14 + b * 24;
+      const grd = ctx.createLinearGradient(0, 0, 0, len);
+      grd.addColorStop(0, mix('#b9d69a', '#6aa84c', b));
+      grd.addColorStop(1, mix('#9dbf80', '#3f6f2c', b));
+      ctx.save();
+      ctx.translate(bx, -6);
+      ctx.rotate(side * 0.22);
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.ellipse(0, len * 0.5, len * 0.20, len * 0.55, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      for (let k = 0; k < 4; k++) {
+        ctx.beginPath();
+        ctx.arc(-len * 0.05, len * (0.2 + k * 0.2), 1.3, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+}
+
+function drawPea(p, g, sw) {
+  const h = 46 + g * 74;
+  const topX = sw * 12;
+  ctx.strokeStyle = '#6d9a4a';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(sw * 6, -h * 0.55, topX, -h);
+  ctx.stroke();
+
+  const at = t => ({ x: 2 * (1 - t) * t * (sw * 6) + t * t * topX, y: -h * t });
+
+  const n = 5 + Math.floor(g * 2);
+  for (let i = 0; i < n; i++) {
+    const t = 0.2 + (i / n) * 0.75;
+    const q = at(t);
+    const side = i % 2 ? 1 : -1;
+    const L = 11 + g * 12;
+    drawLeaf(q.x, q.y, -Math.PI / 2 + side * (1.1 + sw * 0.6), L, L * 0.76, '#7cb85c', '#4c7a3a');
+  }
+
+  if (g > 0.45) {
+    const b = clamp((g - 0.45) / 0.55);
+    for (let i = 0; i < 3; i++) {
+      const side = i % 2 ? 1 : -1;
+      const q = at(0.30 + i * 0.21);
+      const pl = 7 + b * 9;
+      // 果柄
+      ctx.strokeStyle = '#6d9a4a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(q.x, q.y);
+      ctx.lineTo(q.x + side * (13 + i * 3), q.y + 6 + i * 2);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(q.x + side * (15 + i * 3), q.y + 8 + i * 3);
+      ctx.rotate(side * (1.35 - i * 0.1));
+      ctx.fillStyle = mix('#c4dc9a', '#8fc25e', b);
+      ctx.beginPath();
+      ctx.ellipse(0, pl * 0.5, pl * 0.30, pl * 0.55, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.42)';
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        ctx.arc(0, pl * (0.3 + k * 0.25), pl * 0.13, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+}
+
+function drawPotatoTubers(p, g) {
+  const b = clamp((g - 0.4) / 0.6);
+  if (b <= 0) return;
+  const n = 3;
+  for (let i = 0; i < n; i++) {
+    const ang = (i / n) * TAU + 0.6;
+    const dist = 10 + b * 16;
+    const cx = Math.cos(ang) * dist;
+    const cy = 26 + Math.sin(ang) * 7 + b * 10;
+    const rr = 4 + b * 7;
+    const grd = ctx.createRadialGradient(cx - rr * 0.3, cy - rr * 0.4, 1, cx, cy, rr * 1.4);
+    grd.addColorStop(0, mix('#e8d8b4', '#d8b880', b));
+    grd.addColorStop(1, mix('#c4b088', '#a08050', b));
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rr * 1.15, rr * 0.86, ang, 0, TAU);
+    ctx.fill();
+  }
+}
+
+function drawPotato(p, g, sw) {
+  const n = 5 + Math.floor(g * 3);
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.42 + sw * 0.5;
+    const L = 16 + g * 28 * (0.85 + 0.15 * Math.sin(i * 1.7));
+    drawLeaf(0, -2, a, L, L * 0.46, i % 2 ? '#7cb45a' : '#6aa54c', '#3d6a33');
+  }
+}
+
 function drawPlant(p) {
   if (!p) return;
   const g = p.growth;
@@ -1200,6 +1467,21 @@ function drawPlant(p) {
     drawPumpkin(p, g, sw);
   } else if (p.crop.id === 'strawberry') {
     drawStrawberry(p, g, sw);
+  } else if (p.crop.id === 'corn') {
+    drawCorn(p, g, sw);
+  } else if (p.crop.id === 'chili') {
+    drawChili(p, g, sw);
+  } else if (p.crop.id === 'eggplant') {
+    drawEggplant(p, g, sw);
+  } else if (p.crop.id === 'cucumber') {
+    drawCucumber(p, g, sw);
+  } else if (p.crop.id === 'pea') {
+    drawPea(p, g, sw);
+  } else if (p.crop.id === 'potato') {
+    ctx.save(); ctx.beginPath(); ctx.rect(-200, 0, 400, 240); ctx.clip();
+    drawPotatoTubers(p, g);
+    ctx.restore();
+    drawPotato(p, g, sw);
   } else {
     drawLettuce(p, g, sw);
   }
@@ -1432,7 +1714,11 @@ const RECIPES = [
   { id: 'r3', name: '葱油拌面',   need: { scallion: 2 }, color: '#ecdcb6', garnish: '#6fae5a' },
   { id: 'r4', name: '一锅炖',     need: { radish: 1, tomato: 1, scallion: 1 }, color: '#e6c9a2', garnish: '#c9883a' },
   { id: 'r5', name: '南瓜浓汤',   need: { pumpkin: 1 }, color: '#f7c96a', garnish: '#e08a2e' },
-  { id: 'r6', name: '草莓酱',     need: { strawberry: 2 }, color: '#f0a8b4', garnish: '#cf2f4c' }
+  { id: 'r6', name: '草莓酱',     need: { strawberry: 2 }, color: '#f0a8b4', garnish: '#cf2f4c' },
+  { id: 'r7', name: '玉米浓汤',   need: { corn: 1 }, color: '#f7dc8a', garnish: '#e8c85e' },
+  { id: 'r8', name: '地三鲜',     need: { potato: 1, eggplant: 1, chili: 1 }, color: '#d9a06a', garnish: '#8a5fa8' },
+  { id: 'r9', name: '拍黄瓜',     need: { cucumber: 1 }, color: '#cfe3a8', garnish: '#4f7d3c' },
+  { id: 'r10', name: '豌豆饭',    need: { pea: 1, scallion: 1 }, color: '#e4ecc4', garnish: '#8fc25e' }
 ];
 const dishes = {};
 let cookOpen = false;
@@ -1444,22 +1730,20 @@ function cookLayout() {
     const x = 22, w = W - 44;
     const cols = 2;
     const cardW = Math.floor((w - 40 - 14) / 2);
-    const cardH = 108;
     const rows = Math.ceil(n / cols);
-    const y0 = 0;
-    const h = 66 + rows * cardH + (rows - 1) * 12 + 92;
+    const gapY = 12;
+    const cardH = Math.min(108, Math.floor((H - 300) / rows) - gapY);
+    const h = 66 + rows * cardH + (rows - 1) * gapY + 92;
     const y = Math.round((H - h) / 2);
-    return {
-      x, y, w, h, cols, cardW, cardH, gapX: 14, gapY: 12,
-      x0: x + 20, y0: y + 66, rows
-    };
+    return { x, y, w, h, cols, cardW, cardH, gapX: 14, gapY, x0: x + 20, y0: y + 66, rows };
   }
-  const cols = 3, cardW = 224, cardH = 120;
+  const cols = 3, cardW = 224, x = 110, w = 780;
   const rows = Math.ceil(n / cols);
-  return {
-    x: 110, y: 80, w: 780, h: 474, cols, cardW, cardH, gapX: 14, gapY: 16,
-    x0: 150, y0: 150, rows
-  };
+  const cardH = rows > 3 ? 96 : 120;
+  const gapY = rows > 3 ? 10 : 16;
+  const h = 60 + rows * cardH + (rows - 1) * gapY + 88;
+  const y = Math.round((H - h) / 2);
+  return { x, y, w, h, cols, cardW, cardH, gapX: 14, gapY, x0: x + 40, y0: y + 60, rows };
 }
 function recipeRect(i) {
   const L2 = cookLayout();
@@ -1997,26 +2281,32 @@ function chipGeom() {
   const list = seedList();
   const n = Math.max(1, list.length);
   const ui = uiMetrics();
-  let x0, avail, gap;
+  let x0, avail;
   if (ui.stacked) {
     x0 = ui.pad;
     avail = W - ui.pad * 2;
-    gap = 8;
   } else {
     x0 = ui.pad + ui.dayW + 12;
     avail = W - ui.pad - ui.basketW - 24 - x0;
-    gap = n > 4 ? 8 : 10;
   }
-  const w = Math.min(ui.stacked ? 120 : 118, Math.floor((avail - (n - 1) * gap) / n));
-  const total = n * w + (n - 1) * gap;
-  return { list, w, gap, x0: x0 + (avail - total) / 2, y: ui.chipY, h: ui.chipH };
+  const cols = Math.min(n, 6);
+  const rows = Math.ceil(n / cols);
+  const gap = 8;
+  const w = Math.floor((avail - (cols - 1) * gap) / cols);
+  const total = cols * w + (cols - 1) * gap;
+  return {
+    list, w, gap, cols, rows,
+    x0: x0 + (avail - total) / 2,
+    y: ui.chipY, h: ui.chipH
+  };
 }
 function chipRect(i) {
   const g = chipGeom();
   const c = g.list[i];
+  const col = i % g.cols, row = Math.floor(i / g.cols);
   return {
-    x: g.x0 + i * (g.w + g.gap),
-    y: g.y - (c && c.id === selected ? 3 : 0),
+    x: g.x0 + col * (g.w + g.gap),
+    y: g.y + row * (g.h + 8) - (c && c.id === selected ? 3 : 0),
     w: g.w, h: g.h
   };
 }
@@ -2073,6 +2363,59 @@ function drawChipIcon(id, cx, cy, s) {
       ctx.save(); ctx.rotate(i * TAU / 5);
       ctx.beginPath(); ctx.ellipse(0, -7.5, 1.7, 3.1, 0, 0, TAU); ctx.fill();
       ctx.restore();
+    }
+  } else if (id === 'corn') {
+    ctx.fillStyle = '#e8c85e';
+    ctx.beginPath(); ctx.ellipse(0, 1, 4.6, 9.5, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(160,130,50,0.5)'; ctx.lineWidth = 0.9;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath(); ctx.moveTo(-4.2, i * 3); ctx.lineTo(4.2, i * 3); ctx.stroke();
+    }
+    ctx.fillStyle = '#6fae5a';
+    ctx.beginPath(); ctx.ellipse(-4.6, 0, 2.6, 8, 0.2, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(4.6, 0, 2.6, 8, -0.2, 0, TAU); ctx.fill();
+  } else if (id === 'chili') {
+    ctx.strokeStyle = '#5f8c46'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(-1, -4); ctx.stroke();
+    ctx.fillStyle = '#d63d32';
+    ctx.beginPath();
+    ctx.moveTo(-1, -4);
+    ctx.quadraticCurveTo(7, -1, 3, 9);
+    ctx.quadraticCurveTo(-4, 4, -1, -4);
+    ctx.fill();
+  } else if (id === 'eggplant') {
+    ctx.fillStyle = '#7a4f9a';
+    ctx.beginPath(); ctx.ellipse(0, 2, 6, 8.5, 0.15, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.beginPath(); ctx.ellipse(-2.2, -2, 1.8, 3.4, 0.2, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#5d8a4a';
+    ctx.beginPath(); ctx.ellipse(0, -7, 4.2, 2.6, 0, 0, TAU); ctx.fill();
+  } else if (id === 'cucumber') {
+    ctx.save(); ctx.rotate(-0.5);
+    const g2 = ctx.createLinearGradient(0, -10, 0, 10);
+    g2.addColorStop(0, '#7cb45a'); g2.addColorStop(1, '#3f6f2c');
+    ctx.fillStyle = g2;
+    ctx.beginPath(); ctx.ellipse(0, 0, 4, 10, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.arc(-1, -6 + i * 4, 1, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  } else if (id === 'pea') {
+    ctx.save(); ctx.rotate(0.5);
+    ctx.fillStyle = '#8fc25e';
+    ctx.beginPath(); ctx.ellipse(0, 0, 4.4, 9.5, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#d8ecb0';
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath(); ctx.arc(0, i * 4.4, 2.2, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  } else if (id === 'potato') {
+    ctx.fillStyle = '#d8b880';
+    ctx.beginPath(); ctx.ellipse(0, 1, 8, 6, 0.2, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(150,110,60,0.5)';
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.arc(-3 + i * 2.2, -1 + (i % 2) * 3, 0.9, 0, TAU); ctx.fill();
     }
   } else {
     ctx.fillStyle = '#7cb35a';
@@ -2583,11 +2926,30 @@ function plant(i) {
   }
 }
 
+const MILESTONES = [
+  { at: 4, id: 'corn' },
+  { at: 10, id: 'chili' },
+  { at: 18, id: 'pea' },
+  { at: 28, id: 'cucumber' },
+  { at: 40, id: 'potato' },
+  { at: 54, id: 'eggplant' }
+];
+
 function harvest(i) {
   const p = slots[i];
   if (!p || p.growth < 1 || p.harvesting >= 0) return;
   p.harvesting = 0;
   harvested[p.crop.id]++;
+  const total = CROPS.reduce((n, c) => n + harvested[c.id], 0);
+  for (const m of MILESTONES) {
+    if (total >= m.at && unlockedCrops.indexOf(m.id) < 0) {
+      unlockedCrops.push(m.id);
+      sideTip = `收成够了，邻居送来一把${cropById(m.id).name}种子`;
+      sideTipT = 6;
+      sfx.chime();
+      break;
+    }
+  }
   spawnHarvestSparks(p.x, p.crop.id === 'radish' ? 'rgba(240,120,140,' : p.crop.id === 'tomato' ? 'rgba(235,90,70,' : 'rgba(170,215,120,');
   sfx.harvest();
 }
@@ -2686,7 +3048,7 @@ if (q.get('cook')) {
   cookOpen = true;
 }
 if (q.get('all')) {
-  unlockedCrops = ['radish', 'tomato', 'scallion', 'lettuce', 'pumpkin', 'strawberry'];
+  unlockedCrops = CROPS.map(c => c.id).slice();
   harvested.radish = 2; harvested.tomato = 1; harvested.scallion = 3; harvested.lettuce = 1;
   harvested.pumpkin = 1; harvested.strawberry = 2;
   CROPS.slice(0, HOME_X.length).forEach((c, i) => { slots[i] = newPlant(HOME_X[i], c); slots[i].growth = 1; });
@@ -2709,6 +3071,16 @@ if (q.get('cooked')) {
   dishes.r1 = 2; dishes.r3 = 1;
   harvested.radish = 3; harvested.tomato = 2; harvested.scallion = 4; harvested.lettuce = 1;
   cookOpen = true;
+}
+if (q.get('crops')) {
+  q.get('crops').split(',').forEach((id, i) => {
+    if (i >= SLOT_X.length) return;
+    const c = cropById(id);
+    if (!c) return;
+    slots[i] = newPlant(SLOT_X[i], c);
+    slots[i].growth = 1;
+    slots[i].readySung = true;
+  });
 }
 if (q.get('w') === 'rain') { weather = 'rain'; rainAmt = 1; cloudAmt = 1; weatherTimer = 999; }
 if (q.get('w') === 'cloud') { weather = 'cloudy'; rainAmt = 0; cloudAmt = 0.85; weatherTimer = 999; }
