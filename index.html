@@ -20,7 +20,14 @@
 </style>
 </head>
 <body>
+<div id="err" style="display:none;position:fixed;left:0;right:0;top:0;z-index:99;background:#111;color:#ff8a8a;font:13px ui-monospace,Menlo,monospace;padding:8px;white-space:pre-wrap;"></div>
 <div id="stage"><div id="safe"><div id="frame"><canvas id="cv"></canvas></div></div></div>
+<script>
+window.addEventListener('error', ev => {
+  const d = document.getElementById('err');
+  if (d) { d.style.display = 'block'; d.textContent = (ev.message || 'error') + '  @line ' + (ev.lineno || 0) + ':' + (ev.colno || 0); }
+});
+</script>
 <script>
 (() => {
 'use strict';
@@ -29,6 +36,7 @@ window.addEventListener('error', ev => {
 });
 
 /* ========================= 基础 ========================= */
+window.addEventListener('error', ev => { window.__err = (ev.message || 'err') + ' @' + (ev.lineno || 0); });
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const frameEl = document.getElementById('frame');
@@ -166,6 +174,55 @@ function tone(freq, dur, gain, type, slide) {
   o.connect(g); g.connect(a.destination);
   o.start(); o.stop(a.currentTime + dur + 0.02);
 }
+let amb = { wind: null, rain: null, started: false, birdT: 8, gainT: 0 };
+
+function makeNoiseLoop(sec) {
+  const a = ac();
+  if (!a) return null;
+  const n = Math.floor(a.sampleRate * sec);
+  const buf = a.createBuffer(1, n, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  return buf;
+}
+
+function initAmbience() {
+  const a = ac();
+  if (!a || amb.wind) return;
+  const wb = makeNoiseLoop(4);
+  if (wb) {
+    const ws = a.createBufferSource(); ws.buffer = wb; ws.loop = true;
+    const wf = a.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 360; wf.Q.value = 0.5;
+    const wg = a.createGain(); wg.gain.value = 0.05;
+    ws.connect(wf); wf.connect(wg); wg.connect(a.destination); ws.start();
+    amb.wind = wg;
+  }
+  const rb = makeNoiseLoop(3);
+  if (rb) {
+    const rs = a.createBufferSource(); rs.buffer = rb; rs.loop = true;
+    const rf = a.createBiquadFilter(); rf.type = 'bandpass'; rf.frequency.value = 2500; rf.Q.value = 0.32;
+    const rg = a.createGain(); rg.gain.value = 0.0001;
+    rs.connect(rf); rf.connect(rg); rg.connect(a.destination); rs.start();
+    amb.rain = rg;
+  }
+}
+
+function chirp() {
+  const a = ac();
+  if (!a || muted) return;
+  const f0 = 1750 + Math.random() * 1300;
+  const o = a.createOscillator(); o.type = 'sine';
+  const g = a.createGain();
+  o.frequency.setValueAtTime(f0, a.currentTime);
+  o.frequency.exponentialRampToValueAtTime(f0 * 1.55, a.currentTime + 0.07);
+  o.frequency.exponentialRampToValueAtTime(f0 * 1.05, a.currentTime + 0.16);
+  g.gain.setValueAtTime(0, a.currentTime);
+  g.gain.linearRampToValueAtTime(0.028, a.currentTime + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.2);
+  o.connect(g); g.connect(a.destination);
+  o.start(); o.stop(a.currentTime + 0.22);
+}
+
 const sfx = {
   water() { noiseBurst(0.42, 2600, 800, 0.10, 0.7); noiseBurst(0.22, 1200, 500, 0.05, 1.2); },
   plant() { tone(150, 0.16, 0.10, 'sine', 90); noiseBurst(0.10, 500, 200, 0.05, 1.0); },
@@ -415,13 +472,55 @@ const DEBUG_MODE = !!(q.get('demo') || q.get('all') || q.get('nb') || q.get('nbr
   q.get('cook') || q.get('cooked') || q.get('cooking') || q.get('selftest') || q.get('auto'));
 window.__dbg = !!q.get('dbg');
 
+/* ---- 天气 ---- */
+const WEATHER_POOL = ['clear', 'clear', 'clear', 'cloudy', 'cloudy', 'rain'];
+let weather = 'clear';
+let weatherTimer = 55;
+let rainAmt = 0, cloudAmt = 0;
+
+const rain = [];
+for (let i = 0; i < 200; i++) {
+  rain.push({ x: Math.random() * 1200, y: Math.random() * 700, sp: 800 + Math.random() * 480, len: 7 + Math.random() * 11 });
+}
+const splashes = [];
+
+/* ---- 小生灵 ---- */
+const flies = [];
+const fireflies = [];
+for (let i = 0; i < 3; i++) {
+  flies.push({ x: rnd(120, W - 120), y: rnd(140, GROUND - 90), tx: 0, ty: 0, ph: rnd(0, TAU), sp: 26 + rnd(0, 14) });
+}
+for (let i = 0; i < 7; i++) {
+  fireflies.push({ x: rnd(60, W - 60), y: rnd(GROUND - 190, GROUND - 30), ph: rnd(0, TAU), sp: rnd(8, 20) });
+}
+
+function updateWeather(dt) {
+  weatherTimer -= dt;
+  if (weatherTimer <= 0) {
+    let next = weather, guard = 0;
+    while (next === weather && guard++ < 8) {
+      next = WEATHER_POOL[Math.floor(Math.random() * WEATHER_POOL.length)];
+    }
+    weather = next;
+    weatherTimer = 75 + Math.random() * 85;
+    if (weather === 'rain') {
+      sideTip = '下雨了 · 今天不用浇水';
+      sideTipT = 5.5;
+    }
+  }
+  const tRain = weather === 'rain' ? 1 : 0;
+  const tCloud = weather === 'rain' ? 1 : (weather === 'cloudy' ? 0.85 : 0);
+  rainAmt += (tRain - rainAmt) * Math.min(1, dt * 0.32);
+  cloudAmt += (tCloud - cloudAmt) * Math.min(1, dt * 0.28);
+}
+
 let wt = 0.13;                 // 地下水位 0..1（1 = 地表）
 let mycel = 0.12;              // 菌丝活跃度
 
 let clock = 0;                 // 游戏内累计秒
 let tod = 0.27;                // 0..1 一天中的位置
 let day = 1;
-const DAY_LEN = 170;           // 一整天 = 170 真实秒
+const DAY_LEN = 210;           // 一整天 = 210 真实秒
 const DRY_TIME = 78;           // 从湿透到全干
 const drops = [];
 const sparks = [];
@@ -454,6 +553,15 @@ function drawSky(tod) {
   g.addColorStop(1, s.b);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, GROUND);
+
+  if (cloudAmt > 0.01) {
+    ctx.fillStyle = `rgba(142,153,165,${cloudAmt * 0.50})`;
+    ctx.fillRect(0, 0, W, GROUND);
+  }
+  if (rainAmt > 0.01) {
+    ctx.fillStyle = `rgba(56,66,80,${rainAmt * 0.26})`;
+    ctx.fillRect(0, 0, W, GROUND);
+  }
 }
 
 function drawSun(tod) {
@@ -1168,6 +1276,116 @@ function spawnHarvestSparks(x, color) {
   }
 }
 
+/* ========================= 绘制：雨 ========================= */
+function stepRain(dt) {
+  if (rainAmt < 0.02) return;
+  const n = Math.floor(rain.length * rainAmt);
+  for (let i = 0; i < n; i++) {
+    const d = rain[i];
+    d.y += d.sp * dt;
+    d.x -= 90 * dt;
+    if (d.y > GROUND) {
+      d.y = -20 - Math.random() * 60;
+      d.x = Math.random() * (W + 120);
+      if (Math.random() < 0.35) {
+        splashes.push({ x: d.x, y: GROUND - 2, r: 1, life: 1 });
+      }
+    }
+  }
+  for (let i = splashes.length - 1; i >= 0; i--) {
+    const sp = splashes[i];
+    sp.r += dt * 26;
+    sp.life -= dt * 2.4;
+    if (sp.life <= 0) splashes.splice(i, 1);
+  }
+}
+
+function drawRain() {
+  if (rainAmt < 0.02) return;
+  ctx.save();
+  const n = Math.floor(rain.length * rainAmt);
+  ctx.strokeStyle = `rgba(200,226,240,${0.24 * rainAmt + 0.10})`;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const d = rain[i];
+    ctx.moveTo(d.x, d.y);
+    ctx.lineTo(d.x - 3, d.y + d.len);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = `rgba(210,232,240,${0.35 * rainAmt})`;
+  for (const sp of splashes) {
+    ctx.beginPath();
+    ctx.ellipse(sp.x, sp.y, sp.r, sp.r * 0.35, 0, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ========================= 绘制：小生灵 ========================= */
+function stepLife(dt) {
+  for (const f of flies) {
+    const dx = f.tx - f.x, dy = f.ty - f.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 12) {
+      f.tx = rnd(90, W - 90);
+      f.ty = rnd(120, GROUND - 70);
+    } else {
+      f.x += (dx / d) * f.sp * dt;
+      f.y += (dy / d) * f.sp * dt + Math.sin(clock * 3 + f.ph) * 0.5;
+    }
+    f.ph += dt * 9;
+  }
+  for (const f of fireflies) {
+    f.x += Math.sin(clock * 0.7 + f.ph) * f.sp * dt;
+    f.y += Math.cos(clock * 0.9 + f.ph * 1.3) * f.sp * 0.5 * dt;
+    if (f.x < 40 || f.x > W - 40) f.ph += Math.PI;
+  }
+}
+
+function drawLife() {
+  const isDay = tod > 0.26 && tod < 0.78;
+  // 蝴蝶
+  if (isDay && rainAmt < 0.35) {
+    const a = clamp((1 - rainAmt / 0.35)) * 0.9;
+    for (const f of flies) {
+      const flap = Math.sin(f.ph) * 0.9;
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(250,236,196,0.95)';
+      ctx.beginPath();
+      ctx.ellipse(-5, 0, 6, 3.4 * Math.abs(Math.cos(f.ph * 0.5)) + 1.2, flap, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(5, 0, 6, 3.4 * Math.abs(Math.cos(f.ph * 0.5)) + 1.2, -flap, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(90,70,40,0.8)';
+      ctx.fillRect(-1, -3, 2, 6);
+      ctx.restore();
+    }
+  }
+  // 萤火虫
+  if (tod > 0.84 || tod < 0.18) {
+    for (const f of fireflies) {
+      const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(clock * 2.2 + f.ph));
+      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 14);
+      g.addColorStop(0, `rgba(226,246,168,${0.85 * pulse})`);
+      g.addColorStop(0.4, `rgba(198,232,130,${0.30 * pulse})`);
+      g.addColorStop(1, 'rgba(198,232,130,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 14, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = `rgba(248,255,214,${pulse})`;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 1.7, 0, TAU);
+      ctx.fill();
+    }
+  }
+}
+
 /* ========================= 绘制：飘浮尘 ========================= */
 function drawMotes(t) {
   for (const m of motes) {
@@ -1869,6 +2087,13 @@ function drawChipIcon(id, cx, cy, s) {
   ctx.restore();
 }
 
+function skyLabel() {
+  const base = dayLabel(tod);
+  if (rainAmt > 0.32) return base + ' · 雨';
+  if (cloudAmt > 0.42) return base + ' · 阴';
+  return base;
+}
+
 function drawUI() {
   const ui = uiMetrics();
   const midY = ui.cardY + ui.cardH / 2;
@@ -1881,7 +2106,7 @@ function drawUI() {
   ctx.fillText(`第 ${day} 天`, ui.pad + 16, midY);
   ctx.fillStyle = INK2;
   ctx.font = F(400, 13);
-  ctx.fillText(dayLabel(tod), ui.pad + 88, midY + 1);
+  ctx.fillText(skyLabel(), ui.pad + 88, midY + 1);
 
   // 顶部中间
   if (isHome()) {
@@ -2036,8 +2261,13 @@ function tick(nowMs) {
   if (TURBO) dt = TURBO;
   clock += dt;
 
+  updateWeather(dt);
+  stepRain(dt);
+  stepLife(dt);
+
   wt = Math.max(0.07, wt - dt * 0.00030);
-  mycel = Math.max(0, mycel - dt * 0.0022);
+  if (rainAmt > 0.02) wt = Math.min(0.94, wt + dt * 0.0011 * rainAmt);
+  mycel = Math.max(0, mycel - dt * 0.0022 + dt * 0.0030 * rainAmt);
 
   const prevTod = tod;
   tod = (tod + dt / DAY_LEN) % 1;
@@ -2089,11 +2319,12 @@ function tick(nowMs) {
 
       const wtHelp = smooth((wt - 0.30) / 0.45);
       p.moisture = Math.max(0, p.moisture - (dt * (1 - 0.66 * wtHelp)) / DRY_TIME);
+    if (rainAmt > 0.02) p.moisture = Math.min(1, p.moisture + dt * 0.075 * rainAmt);
       p.waterAnim = Math.max(0, p.waterAnim - dt / 0.55);
 
       const mf = smooth((p.moisture - 0.08) / 0.40);
       if (p.growth < 1) {
-        p.growth = Math.min(1, p.growth + (dt / p.crop.grow) * (0.25 + 0.75 * mf) * (1 + 0.18 * mycel) * FAST);
+        p.growth = Math.min(1, p.growth + (dt / p.crop.grow) * 0.68 * (0.25 + 0.75 * mf) * (1 + 0.18 * mycel) * FAST);
         if (p.growth >= 1 && !p.readySung) {
           p.readySung = true;
           if (arr === homeSlots) sfx.ready();
@@ -2117,6 +2348,28 @@ function tick(nowMs) {
     if (Math.abs(vs.w / vs.h - laidOutAspect) > 0.005) onResize(false);
   }
 
+  if (amb.wind && amb.rain) {
+    amb.gainT += dt;
+    if (amb.gainT > 0.25) {
+      amb.gainT = 0;
+      const a2 = ac();
+      if (a2) {
+        const m = muted ? 0 : 1;
+        amb.rain.gain.setTargetAtTime(rainAmt * 0.11 * m, a2.currentTime, 0.5);
+        amb.wind.gain.setTargetAtTime((0.05 + 0.02 * rainAmt) * m, a2.currentTime, 0.6);
+      }
+    }
+    amb.birdT -= dt;
+    if (amb.birdT <= 0) {
+      amb.birdT = 5 + Math.random() * 11;
+      const isDay = tod > 0.3 && tod < 0.74;
+      if (isDay && rainAmt < 0.3 && !muted) {
+        chirp();
+        if (Math.random() < 0.4) setTimeout(chirp, 180 + Math.random() * 120);
+      }
+    }
+  }
+
   viewFade = Math.max(0, viewFade - dt * 2.6);
   nbNoteT = Math.max(0, nbNoteT - dt);
   sideTipT = Math.max(0, sideTipT - dt);
@@ -2127,9 +2380,20 @@ function tick(nowMs) {
 
 function render(dt) {
   ctx.clearRect(0, 0, W, H);
+  if (window.__err) {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, 60);
+    ctx.fillStyle = '#ff8a8a';
+    ctx.font = '14px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(window.__err).slice(0, 90), 10, 30);
+  }
 
   drawSky(tod);
+  ctx.save();
+  ctx.globalAlpha = 1 - cloudAmt * 0.8;
   drawSun(tod);
+  ctx.restore();
   drawMotes(clock);
   drawHills(tod);
   ctx.fillStyle = 'rgba(46,64,42,0.42)';
@@ -2210,6 +2474,20 @@ function render(dt) {
   }
 
   drawDrops();
+
+  // 夜色
+  const nightAmt = tod < 0.20 ? 1
+    : tod < 0.30 ? (0.30 - tod) / 0.10
+    : tod < 0.76 ? 0
+    : tod < 0.86 ? (tod - 0.76) / 0.10
+    : 1;
+  if (nightAmt > 0.01) {
+    ctx.fillStyle = `rgba(20,26,50,${nightAmt * 0.34})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  drawLife();
+  drawRain();
 
   // 暗角
   const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H * 1.0);
@@ -2317,6 +2595,7 @@ function harvest(i) {
 cv.addEventListener('pointerdown', e => {
   e.preventDefault();
   ac();
+  if (!amb.started) { amb.started = true; initAmbience(); }
   const { x, y } = toWorld(e);
 
   // 灶台
@@ -2431,6 +2710,10 @@ if (q.get('cooked')) {
   harvested.radish = 3; harvested.tomato = 2; harvested.scallion = 4; harvested.lettuce = 1;
   cookOpen = true;
 }
+if (q.get('w') === 'rain') { weather = 'rain'; rainAmt = 1; cloudAmt = 1; weatherTimer = 999; }
+if (q.get('w') === 'cloud') { weather = 'cloudy'; rainAmt = 0; cloudAmt = 0.85; weatherTimer = 999; }
+if (q.get('w') === 'night') { tod = 0.93; }
+if (q.get('w') === 'dusk') { tod = 0.79; }
 if (q.get('demo')) {
   CROPS.slice(0, HOME_X.length).forEach((c, i) => { slots[i] = newPlant(HOME_X[i], c); slots[i].growth = 1; });
   if (q.get('harvest')) {
